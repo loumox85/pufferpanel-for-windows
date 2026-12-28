@@ -111,7 +111,9 @@ jobs:
           go build -trimpath -ldflags "-X $pkg.Version=$version -X $pkg.Hash=$(git rev-parse HEAD)" -o out/pufferpanel.exe ./cmd
           ./out/pufferpanel.exe version
           (cd out && sha256sum pufferpanel.exe > pufferpanel.exe.sha256)
-          cp windows/update.ps1 out/
+          # follow the releases of the repository which made this build
+          sed "s|^\\\$repo = .*|\$repo = '$GITHUB_REPOSITORY'|" windows/update.ps1 > out/update.ps1
+          grep -q "^\\\$repo = '$GITHUB_REPOSITORY'" out/update.ps1
           echo "$version" > out/version.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
