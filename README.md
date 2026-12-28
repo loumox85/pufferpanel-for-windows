@@ -1,5 +1,7 @@
 # PufferPanel [![Release](https://img.shields.io/github/release/PufferPanel/PufferPanel.svg?maxAge=3600)](https://github.com/PufferPanel/PufferPanel/releases) [![Downloads](https://img.shields.io/github/downloads/PufferPanel/PufferPanel/total.svg?maxAge=3600)](https://github.com/PufferPanel/PufferPanel/releases) ![Build](https://github.com/PufferPanel/PufferPanel/workflows/Build/badge.svg)
 
+> **Unofficial fork for Windows.** This repository is a fork of [PufferPanel](https://github.com/pufferpanel/pufferpanel), which no longer supports Windows. It adds Windows support to the official releases and follows them automatically. It is not made or supported by the PufferPanel team: please do not ask them for help with this version, and [open an issue here](https://github.com/loumox85/pufferpanel-for-windows/issues) instead. All credit for PufferPanel goes to its authors. The licence is unchanged, see [LICENSE](LICENSE). The changes are listed in the commits of the `windows` branch.
+
 [![PufferPanel logo](https://raw.githubusercontent.com/pufferpanel/www/master/logo-alt.png "PufferPanel")](https://pufferpanel.com)
 
 [Website](https://pufferpanel.com) |
