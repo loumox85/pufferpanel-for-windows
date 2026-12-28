@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -617,7 +618,15 @@ func TestServers(t *testing.T) {
 				_ = os.Remove(filepath.Join(serverDir, "archive.zip"))
 
 				d, e := filepath.Abs(serverDir)
-				r, e := filepath.Rel(d, "/etc/passwd")
+				outside := "/etc/passwd"
+				if runtime.GOOS == "windows" {
+					outside = filepath.Join(filepath.Dir(d), "outside.txt")
+					if !assert.NoError(t, os.WriteFile(outside, []byte("secret"), 0644)) {
+						return
+					}
+					defer os.Remove(outside)
+				}
+				r, e := filepath.Rel(d, outside)
 				if !assert.NoError(t, e) {
 					return
 				}
@@ -639,7 +648,12 @@ func TestServers(t *testing.T) {
 			})
 
 			t.Run("Extract-IndirectFile", func(t *testing.T) {
-				tmpFile, e := os.CreateTemp("", "pptest-*.txt")
+				tmpDir := ""
+				if runtime.GOOS == "windows" {
+					//the temp folder may be on another drive, which no relative path can reach
+					tmpDir = filepath.Dir(serverDir)
+				}
+				tmpFile, e := os.CreateTemp(tmpDir, "pptest-*.txt")
 				defer os.Remove(tmpFile.Name())
 				if !assert.NoError(t, e) {
 					return
@@ -647,9 +661,10 @@ func TestServers(t *testing.T) {
 				_, _ = tmpFile.WriteString("this is a test")
 				_ = tmpFile.Close()
 
-				tmpZip, e := os.CreateTemp("", "pptest-*.zip")
+				tmpZip, e := os.CreateTemp(tmpDir, "pptest-*.zip")
 				_ = tmpZip.Close()
 				_ = os.Remove(tmpZip.Name())
+				defer os.Remove(tmpZip.Name())
 
 				e = archiver.Archive([]string{tmpFile.Name()}, tmpZip.Name())
 				if !assert.NoError(t, e) {
@@ -660,7 +675,11 @@ func TestServers(t *testing.T) {
 				if !assert.NoError(t, e) {
 					return
 				}
-				r, e := filepath.Rel(d, tmpZip.Name())
+				zipFile, e := filepath.Abs(tmpZip.Name())
+				if !assert.NoError(t, e) {
+					return
+				}
+				r, e := filepath.Rel(d, zipFile)
 				if !assert.NoError(t, e) {
 					return
 				}
@@ -883,6 +902,10 @@ func TestServers(t *testing.T) {
 
 				t.Run("DeleteFileWithURIEncoding", func(t *testing.T) {
 					filename := "file.delete.test?id=12345"
+					if runtime.GOOS == "windows" {
+						//a name cannot contain a question mark there
+						filename = "file.delete.test#id=12345"
+					}
 
 					fileLocation := filepath.Join(serverDir, filename)
 					tmpFile, err := os.Create(fileLocation)
