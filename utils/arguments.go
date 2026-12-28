@@ -1,3 +1,5 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
+
 package utils
 
 import (
