@@ -1,8 +1,8 @@
 <#
 Installs a build of PufferPanel for Windows over the current one, and puts the current one back if the new one does not answer.
 
-  update.ps1 -Install          first use, as administrator: installs the build next to this script, then checks for updates every night
-  update.ps1                   what the nightly task runs: installs the latest release. Servers with auto start are restarted, a server started by hand delays the update
+  update.ps1 -Install          first use, as administrator: installs the build next to this script, and lets the panel start the next updates
+  update.ps1                   what the update button of the panel runs: installs the latest release. Nothing is installed without it
 #>
 param([switch]$Install)
 
@@ -12,7 +12,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $repo = 'loumox85/pufferpanel-for-windows'
 $serviceName = 'PufferPanel'
-# only administrators can write here, which matters because the nightly task runs as SYSTEM
+# only administrators can write here, which matters because the task runs as SYSTEM
 $home_ = Join-Path $env:ProgramFiles 'PufferPanelUpdater'
 $versionFile = Join-Path $home_ 'version.txt'
 
@@ -39,11 +39,6 @@ function Get-Panel {
 function Get-RunningCount($panel) {
     if ($panel.State -ne 'Running') { return 0 }
     @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($panel.ProcessId)" | Where-Object Name -ne 'conhost.exe').Count
-}
-
-# the panel starts these again by itself after an update
-function Get-AutoStartCount($panel) {
-    @(Get-ChildItem (Join-Path $panel.Data 'servers\*.json') | Where-Object { (Get-Content -Raw -Encoding UTF8 $_.FullName | ConvertFrom-Json).run.autostart }).Count
 }
 
 function Stop-Panel {
@@ -111,24 +106,37 @@ function Get-Latest {
     $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
     $version = $release.tag_name -replace '^win-'
     if ((Test-Path $versionFile) -and (Get-Content -Raw $versionFile).Trim() -eq $version) { return }
-    $panel = Get-Panel
-    if ((Get-RunningCount $panel) -gt (Get-AutoStartCount $panel)) { Log "Version $version is available, waiting for the servers started by hand to be stopped"; return }
-
     $folder = Join-Path $home_ 'download'
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $folder | Out-Null
-    foreach ($name in 'pufferpanel.exe', 'pufferpanel.exe.sha256') {
+    foreach ($name in 'pufferpanel.exe', 'pufferpanel.exe.sha256', 'update.ps1') {
         $asset = $release.assets | Where-Object name -eq $name
         Invoke-WebRequest -UseBasicParsing $asset.browser_download_url -OutFile (Join-Path $folder $name)
     }
     Install-Build (Join-Path $folder 'pufferpanel.exe') $version
+    Copy-Item (Join-Path $folder 'update.ps1') (Join-Path $home_ 'update.ps1') -Force
+}
+
+# lets the account of the panel start the task, and nothing else: only administrators can change what it runs
+function Grant-Start($taskName, $sid) {
+    $scheduler = New-Object -ComObject Schedule.Service
+    $scheduler.Connect()
+    $task = $scheduler.GetFolder('\').GetTask($taskName)
+    $task.SetSecurityDescriptor("O:BAG:SYD:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;$sid)", 0)
+}
+
+function Get-PanelSid {
+    $account = (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").StartName
+    if ($account -eq 'LocalSystem') { return 'SY' }
+    ([Security.Principal.NTAccount]($account -replace '^\.\\', "$env:COMPUTERNAME\")).Translate([Security.Principal.SecurityIdentifier]).Value
 }
 
 if ($Install) {
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $admin) { throw 'Run this as administrator' }
     New-Item -ItemType Directory -Force $home_ | Out-Null
-    if ((Get-RunningCount (Get-Panel)) -gt 0) { throw 'Stop the servers in the panel first' }
+    # our builds let the servers save before they stop, the older ones do not
+    if (-not (Test-Path $versionFile) -and (Get-RunningCount (Get-Panel)) -gt 0) { throw 'Stop the servers in the panel first' }
 
     $version = (Get-Content -Raw (Join-Path $PSScriptRoot 'version.txt')).Trim()
     Install-Build (Join-Path $PSScriptRoot 'pufferpanel.exe') $version
@@ -139,10 +147,10 @@ if ($Install) {
     $script = Join-Path $home_ 'update.ps1'
     Copy-Item $PSCommandPath $script -Force
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-    $trigger = New-ScheduledTaskTrigger -Daily -At 5am
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-    Register-ScheduledTask -TaskName 'PufferPanel update' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
-    Log 'The nightly update is on'
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+    Register-ScheduledTask -TaskName 'PufferPanel update' -Action $action -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+    Grant-Start 'PufferPanel update' (Get-PanelSid)
+    Log 'The panel can now be updated from its own page'
 } else {
     try { Get-Latest } catch { Log "Error: $_"; exit 1 }
 }

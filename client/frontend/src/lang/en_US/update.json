@@ -1,0 +1,14 @@
+{
+  "Available": "PufferPanel {version} is available",
+  "Changes": "What's new",
+  "Later": "Later",
+  "Update": "Update",
+  "ConfirmTitle": "Update PufferPanel to {version}?",
+  "ConfirmBody": "The panel will be unavailable for a few minutes.",
+  "NoneRunning": "No server is running.",
+  "Restarted": "These servers will stop, then start again by themselves: {servers}.",
+  "NotRestarted": "These servers will stop, and you will have to start them again: {servers}.",
+  "Started": "The update is on its way, the page will reload once it is done.",
+  "InProgress": "PufferPanel {version} is being installed...",
+  "Failed": "The new version was not installed. The reason is in C:\\Program Files\\PufferPanelUpdater\\update.log."
+}

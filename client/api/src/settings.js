@@ -1,3 +1,4 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
 export class SettingsApi {
   _api = null
 
@@ -31,6 +32,17 @@ export class SettingsApi {
 
   async sendTestEmail() {
     await this._api.post(`/api/settings/test/email`)
+    return true
+  }
+  // quiet gives null instead of showing an error, which is useful while the panel restarts
+  async getUpdate(quiet = false) {
+    const options = quiet ? { onError: () => ({ data: null }) } : {}
+    const res = await this._api.get('/api/update', {}, {}, options)
+    return res.data
+  }
+
+  async startUpdate() {
+    await this._api.post('/api/update')
     return true
   }
 }

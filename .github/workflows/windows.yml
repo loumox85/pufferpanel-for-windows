@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [windows]
   workflow_dispatch:
-  # every night, before the panels look for an update
+  # every night
   schedule:
     - cron: '17 3 * * *'
 
@@ -108,7 +108,7 @@ jobs:
         run: |
           version="$(cat windows/upstream-version)-win.${{ github.run_number }}"
           pkg=github.com/pufferpanel/pufferpanel/v3
-          go build -trimpath -ldflags "-X $pkg.Version=$version -X $pkg.Hash=$(git rev-parse HEAD)" -o out/pufferpanel.exe ./cmd
+          go build -trimpath -ldflags "-X $pkg.Version=$version -X $pkg.Hash=$(git rev-parse HEAD) -X $pkg.UpdateRepository=$GITHUB_REPOSITORY" -o out/pufferpanel.exe ./cmd
           ./out/pufferpanel.exe version
           (cd out && sha256sum pufferpanel.exe > pufferpanel.exe.sha256)
           # follow the releases of the repository which made this build

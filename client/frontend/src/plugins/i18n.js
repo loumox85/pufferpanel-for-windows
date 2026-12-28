@@ -1,3 +1,4 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -35,7 +36,7 @@ export default async () => {
 }
 
 const rtl = ['ar_SA', 'he_IL']
-const files = ['common', 'env', 'errors', 'files', 'hotkeys', 'nodes', 'oauth', 'operators', 'scopes', 'servers', 'settings', 'templates', 'users','backup']
+const files = ['common', 'env', 'errors', 'files', 'hotkeys', 'nodes', 'oauth', 'operators', 'scopes', 'servers', 'settings', 'templates', 'users','backup', 'update']
 export async function updateLocale(locale, save = true) {
   if (save) localStorage.setItem('locale', locale)
   const messages = {}

@@ -1,0 +1,33 @@
+package pufferpanel
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestUpdateChecker(t *testing.T) {
+	calls := 0
+	status := http.StatusForbidden
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"tag_name": "win-3.0.9-win.4", "html_url": "https://example.com/4"}`))
+	}))
+	defer server.Close()
+
+	checker := &UpdateChecker{Url: server.URL}
+
+	_, err := checker.Latest()
+	require.Error(t, err)
+
+	status = http.StatusOK
+	for i := 0; i < 2; i++ {
+		latest, err := checker.Latest()
+		require.NoError(t, err)
+		require.Equal(t, Release{Version: "3.0.9-win.4", Url: "https://example.com/4"}, latest)
+	}
+	require.Equal(t, 2, calls, "a failure is tried again, an answer is kept")
+}

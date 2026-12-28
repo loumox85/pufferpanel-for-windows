@@ -1,3 +1,4 @@
+<!-- Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows -->
 <script setup>
 import { ref, inject, watch, onMounted, onUnmounted, onUpdated } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
@@ -8,6 +9,7 @@ import Icon from '@/components/ui/Icon.vue'
 import Overlay from '@/components/ui/Overlay.vue'
 import Topbar from '@/components/ui/Topbar.vue'
 import Sidebar from '@/components/ui/Sidebar.vue'
+import UpdateAlert from '@/components/ui/UpdateAlert.vue'
 
 const api = inject('api')
 const toast = inject('toast')
@@ -222,6 +224,7 @@ function handleConfirm(title, ok, cancel) {
     <topbar :class="allowSidebar ? 'sidebar-exists' : ''" :user="user" @toggleSidebar="sidebarClosed = !sidebarClosed" />
     <sidebar v-if="allowSidebar" :closed="sidebarClosed" :right="!ltr" />
     <main class="main" @click="maybeCloseSidebar()">
+      <update-alert v-if="allowSidebar && user" />
       <router-view />
     </main>
     <overlay v-model="showError" :title="t('common.ErrorDetails')" closable>
