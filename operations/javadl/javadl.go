@@ -31,6 +31,10 @@ func (op JavaDl) Run(args pufferpanel.RunOperatorArgs) pufferpanel.OperationResu
 	defer downloader.Unlock()
 
 	rootBinaryFolder := config.BinariesFolder.Value()
+	binaryExt := ""
+	if runtime.GOOS == "windows" {
+		binaryExt = ".exe"
+	}
 	mainCommand := filepath.Join(rootBinaryFolder, "java"+op.Version)
 	mainCCommand := filepath.Join(rootBinaryFolder, "javac"+op.Version)
 
@@ -58,17 +62,14 @@ func (op JavaDl) Run(args pufferpanel.RunOperatorArgs) pufferpanel.OperationResu
 			return pufferpanel.OperationResult{Error: err}
 		}
 
-		_ = os.Remove(mainCommand)
-		_ = os.Remove(mainCCommand)
-
 		logging.Debug.Printf("Adding to path: %s\n", mainCommand)
-		err = os.Symlink(filepath.Join(file.ReleaseName, "bin", "java"), mainCommand)
+		err = utils.LinkBinary(filepath.Join(file.ReleaseName, "bin", "java"+binaryExt), mainCommand)
 		if err != nil {
 			return pufferpanel.OperationResult{Error: err}
 		}
 
 		logging.Debug.Printf("Adding to path: %s\n", mainCCommand)
-		err = os.Symlink(filepath.Join(file.ReleaseName, "bin", "javac"), mainCCommand)
+		err = utils.LinkBinary(filepath.Join(file.ReleaseName, "bin", "javac"+binaryExt), mainCCommand)
 		if err != nil {
 			return pufferpanel.OperationResult{Error: err}
 		}

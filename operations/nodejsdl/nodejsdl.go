@@ -34,6 +34,13 @@ func (op NodejsDl) Run(args pufferpanel.RunOperatorArgs) pufferpanel.OperationRe
 	defer downloader.Unlock()
 
 	rootBinaryFolder := config.BinariesFolder.Value()
+	nodeBinary := filepath.Join("bin", "node")
+	npmBinary := filepath.Join("bin", "npm")
+	if runtime.GOOS == "windows" {
+		//the Windows archive has no bin folder
+		nodeBinary = "node.exe"
+		npmBinary = "npm.cmd"
+	}
 	mainNodeCommand := filepath.Join(rootBinaryFolder, "node"+op.Version)
 	mainNpmCommand := filepath.Join(rootBinaryFolder, "npm"+op.Version)
 
@@ -59,17 +66,14 @@ func (op NodejsDl) Run(args pufferpanel.RunOperatorArgs) pufferpanel.OperationRe
 			return pufferpanel.OperationResult{Error: err}
 		}
 
-		_ = os.Remove(mainNodeCommand)
-		_ = os.Remove(mainNpmCommand)
-
 		logging.Debug.Printf("Adding to path: %s\n", mainNodeCommand)
-		err = os.Symlink(filepath.Join(release.Slug, "bin", "node"), mainNodeCommand)
+		err = utils.LinkBinary(filepath.Join(release.Slug, nodeBinary), mainNodeCommand)
 		if err != nil {
 			return pufferpanel.OperationResult{Error: err}
 		}
 
 		logging.Debug.Printf("Adding to path: %s\n", mainNpmCommand)
-		err = os.Symlink(filepath.Join(release.Slug, "bin", "npm"), mainNpmCommand)
+		err = utils.LinkBinary(filepath.Join(release.Slug, npmBinary), mainNpmCommand)
 		if err != nil {
 			return pufferpanel.OperationResult{Error: err}
 		}
@@ -108,7 +112,7 @@ func (op NodejsDl) getRelease() (ReleaseInfo, error) {
 		"version": bestMatch.Original(),
 	}
 	if runtime.GOOS == "windows" {
-		replacements["os"] = "windows"
+		replacements["os"] = "win"
 		replacements["ext"] = "zip"
 	} else {
 		replacements["os"] = "linux"

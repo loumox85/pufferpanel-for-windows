@@ -5,6 +5,7 @@ import (
 	"github.com/spf13/viper"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -20,8 +21,11 @@ func LoadConfigFile(configFile string) error {
 		configFile, exists = os.LookupEnv("PUFFER_CONFIG")
 		if !exists || configFile == "" {
 			//well, check for the /etc path
-			if _, err := os.Lstat("/etc/pufferpanel/config.json"); err == nil {
-				configFile = "/etc/pufferpanel/config.json"
+			//not on Windows, where that would be C:\etc, a folder which any local user can create
+			if runtime.GOOS != "windows" {
+				if _, err := os.Lstat("/etc/pufferpanel/config.json"); err == nil {
+					configFile = "/etc/pufferpanel/config.json"
+				}
 			}
 			//we got nothing
 			if configFile == "" {
