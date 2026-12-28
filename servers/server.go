@@ -1,3 +1,5 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
+
 package servers
 
 import (
@@ -703,13 +705,15 @@ func (p *Server) StartBackup() (string, error) {
 	backupFile := path.Join(backupDirectory, backupFileName)
 
 	go func(file string, d chan bool) {
-		defer func() {
-			d <- true
-		}()
 		sourceFiles := []string{filepath.Join(p.GetFileServer().Prefix())}
 
-		err = files.Compress(nil, file, sourceFiles)
+		err := files.Compress(nil, file, sourceFiles)
+		defer func() {
+			d <- err == nil
+		}()
 		if err != nil {
+			//an incomplete backup must not be restored later
+			_ = os.Remove(file)
 			p.Log(logging.Error, "Error creating backup file: %s", err)
 			p.RunningEnvironment.DisplayToConsole(true, "Failed to create backup file")
 		}
@@ -756,47 +760,18 @@ func (p *Server) StartRestore(fileName string) error {
 	backupFile := filepath.Join(p.GetBackupDirectory(), fileName)
 
 	_, err := os.Stat(backupFile)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil {
 		c <- false
 		return err
 	}
 
 	go func(source string, d chan bool) {
-		defer func() {
-			d <- true
-		}()
-
-		//Check if any files exist, as remove all errors if its empty
-		existingFiles, err := p.GetFileServer().Glob("*")
-		if err != nil {
-			p.Log(logging.Error, "Error globbing files: %s", err)
-			return
-		}
-
-		for _, existingFile := range existingFiles {
-			file, err := p.GetFileServer().Stat(existingFile)
-			if err != nil {
-				p.Log(logging.Error, "Error deleting files: %s", err)
-				return
-			}
-
-			if file.IsDir() {
-				err = p.GetFileServer().RemoveAll(existingFile)
-			} else {
-				err = p.GetFileServer().Remove(existingFile)
-			}
-
-			if err != nil {
-				p.Log(logging.Error, "Error deleting files: %s", err)
-				return
-			}
-		}
-
-		err = files.Extract(nil, source, p.GetFileServer().Prefix(), "*", true, nil)
+		err := files.ReplaceWithArchive(p.GetFileServer().Prefix(), source)
 		if err != nil {
 			p.Log(logging.Error, "Error restoring files: %s", err)
 			p.RunningEnvironment.DisplayToConsole(true, "Failed to restore files: %s", err)
 		}
+		d <- err == nil
 	}(backupFile, c)
 
 	return nil
@@ -806,7 +781,7 @@ func (p *Server) GetBackup(fileName string) (*FileData, error) {
 	backupFile := filepath.Join(p.GetBackupDirectory(), fileName)
 
 	info, err := os.Stat(backupFile)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil {
 		return nil, err
 	}
 	return &FileData{ContentLength: info.Size(), Name: info.Name()}, nil

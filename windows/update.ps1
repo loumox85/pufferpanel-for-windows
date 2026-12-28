@@ -133,6 +133,9 @@ if ($Install) {
     $version = (Get-Content -Raw (Join-Path $PSScriptRoot 'version.txt')).Trim()
     Install-Build (Join-Path $PSScriptRoot 'pufferpanel.exe') $version
 
+    # when the PC shuts down, Windows only waits 10 seconds unless told otherwise: the servers need more to save
+    New-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$serviceName" -Name PreshutdownTimeout -PropertyType DWord -Value 300000 -Force | Out-Null
+
     $script = Join-Path $home_ 'update.ps1'
     Copy-Item $PSCommandPath $script -Force
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""

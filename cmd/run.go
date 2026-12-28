@@ -1,3 +1,5 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
+
 package main
 
 import (
@@ -178,6 +180,9 @@ func internalRun() (terminate chan bool, success bool) {
 	return
 }
 
+// serverStopTimeout is how long the servers get to save when the panel stops
+const serverStopTimeout = 4 * time.Minute
+
 func closePanel() {
 	//shut down everything
 	//all of these can be closed regardless of what type of install this is, as they all check if they are even being
@@ -192,9 +197,14 @@ func closePanel() {
 
 	logging.Debug.Printf("stopping servers")
 	servers.ShutdownService()
+	//ask all of them first, so that they save at the same time
 	for _, p := range servers.GetAll() {
 		_ = p.Stop()
-		err := p.RunningEnvironment.WaitForMainProcessFor(time.Minute) //wait 60 seconds
+	}
+	deadline := time.Now().Add(serverStopTimeout)
+	for _, p := range servers.GetAll() {
+		//a large world can need minutes to save, and whatever is left after this is killed
+		err := p.RunningEnvironment.WaitForMainProcessFor(max(time.Until(deadline), time.Second))
 		if err != nil {
 			logging.Error.Printf("error stopping server: %s", err.Error())
 		}
