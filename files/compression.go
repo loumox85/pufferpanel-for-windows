@@ -57,7 +57,7 @@ func DetermineIfSingleRoot(sourceFile string) (bool, error) {
 
 func Extract(fs FileServer, sourceFile, targetPath, filter string, skipRoot bool, forcedType Walker) error {
 	if fs != nil {
-		sourceFile = filepath.Join(fs.Prefix(), filepath.Clean("/"+sourceFile))
+		sourceFile = confine(fs.Prefix(), sourceFile)
 	}
 
 	if skipRoot {
@@ -83,15 +83,22 @@ func Compress(fs FileServer, targetFile string, files []string) error {
 	if fs != nil {
 		p := fs.Prefix()
 
-		targetFile = filepath.Join(p, targetFile)
+		targetFile = confine(p, targetFile)
 
 		for k, v := range files {
-			v = filepath.Clean("/" + v)
-			files[k] = filepath.Join(p, v)
+			files[k] = confine(p, v)
 		}
 	}
 
 	return archiver.Archive(files, targetFile)
+}
+
+// confine resolves path below root, whatever it contains.
+// The leading separators have to go first: Windows reads "//.." as the start of a network path, and keeps the "..".
+func confine(root, path string) string {
+	separator := string(filepath.Separator)
+	path = strings.TrimLeft(filepath.FromSlash(path), separator)
+	return filepath.Join(root, filepath.Clean(separator+path))
 }
 
 func walker(fs FileServer, targetPath, filter string, skipRoot bool) archiver.WalkFunc {

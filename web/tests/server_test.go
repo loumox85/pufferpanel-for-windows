@@ -904,7 +904,7 @@ func TestServers(t *testing.T) {
 					filename := "file.delete.test?id=12345"
 					if runtime.GOOS == "windows" {
 						//a name cannot contain a question mark there
-						filename = "file.delete.test#id=12345"
+						filename = "file.delete.test&id=12345"
 					}
 
 					fileLocation := filepath.Join(serverDir, filename)

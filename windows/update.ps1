@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $ProgressPreference = 'SilentlyContinue'
 
-$repo = 'loumox85/pufferpanel-windows'
+$repo = 'loumox85/pufferpanel-win'
 $serviceName = 'PufferPanel'
 # only administrators can write here, which matters because the nightly task runs as SYSTEM
 $home_ = Join-Path $env:ProgramFiles 'PufferPanelUpdater'
