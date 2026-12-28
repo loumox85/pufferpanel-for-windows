@@ -2,7 +2,7 @@
 Installs a build of PufferPanel for Windows over the current one, and puts the current one back if the new one does not answer.
 
   update.ps1 -Install          first use, as administrator: installs the build next to this script, then checks for updates every night
-  update.ps1                   what the nightly task runs: installs the latest release, unless a server is running
+  update.ps1                   what the nightly task runs: installs the latest release. Servers with auto start are restarted, a server started by hand delays the update
 #>
 param([switch]$Install)
 
@@ -36,9 +36,14 @@ function Get-Panel {
     [pscustomobject]@{ Exe = $exe; Data = $data; Port = $port; ProcessId = $service.ProcessId; State = $service.State }
 }
 
-function Test-ServerRunning($panel) {
-    if ($panel.State -ne 'Running') { return $false }
-    @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($panel.ProcessId)" | Where-Object Name -ne 'conhost.exe').Count -gt 0
+function Get-RunningCount($panel) {
+    if ($panel.State -ne 'Running') { return 0 }
+    @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($panel.ProcessId)" | Where-Object Name -ne 'conhost.exe').Count
+}
+
+# the panel starts these again by itself after an update
+function Get-AutoStartCount($panel) {
+    @(Get-ChildItem (Join-Path $panel.Data 'servers\*.json') | Where-Object { (Get-Content -Raw -Encoding UTF8 $_.FullName | ConvertFrom-Json).run.autostart }).Count
 }
 
 function Stop-Panel {
@@ -106,7 +111,8 @@ function Get-Latest {
     $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
     $version = $release.tag_name -replace '^win-'
     if ((Test-Path $versionFile) -and (Get-Content -Raw $versionFile).Trim() -eq $version) { return }
-    if (Test-ServerRunning (Get-Panel)) { Log "Version $version is available, waiting for the servers to be stopped"; return }
+    $panel = Get-Panel
+    if ((Get-RunningCount $panel) -gt (Get-AutoStartCount $panel)) { Log "Version $version is available, waiting for the servers started by hand to be stopped"; return }
 
     $folder = Join-Path $home_ 'download'
     Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
@@ -122,7 +128,7 @@ if ($Install) {
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $admin) { throw 'Run this as administrator' }
     New-Item -ItemType Directory -Force $home_ | Out-Null
-    if (Test-ServerRunning (Get-Panel)) { throw 'Stop the servers in the panel first' }
+    if ((Get-RunningCount (Get-Panel)) -gt 0) { throw 'Stop the servers in the panel first' }
 
     $version = (Get-Content -Raw (Join-Path $PSScriptRoot 'version.txt')).Trim()
     Install-Build (Join-Path $PSScriptRoot 'pufferpanel.exe') $version

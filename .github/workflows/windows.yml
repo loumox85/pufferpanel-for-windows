@@ -130,6 +130,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: go test ./...
 
+      - name: Test the updater
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./windows/test-update.ps1 -Build "$PWD\out"
+
   release:
     needs: [update, build]
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/windows' && github.event_name != 'pull_request' }}
