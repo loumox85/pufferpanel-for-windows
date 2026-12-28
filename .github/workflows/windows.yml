@@ -6,9 +6,9 @@ on:
   pull_request:
     branches: [windows]
   workflow_dispatch:
-  # every night
+  # look for an official release every 3 hours
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 */3 * * *'
 
 permissions:
   contents: read
@@ -68,7 +68,7 @@ jobs:
 
   build:
     needs: update
-    # the daily check has nothing to build when there is no new release
+    # the scheduled check has nothing to build when there is no new release
     if: ${{ !cancelled() && needs.update.result != 'failure' && (github.event_name != 'schedule' || needs.update.outputs.ref != '') }}
     runs-on: windows-latest
     timeout-minutes: 45
