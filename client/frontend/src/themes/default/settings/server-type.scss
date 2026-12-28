@@ -1,3 +1,4 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
 @use '../mixins' as *;
 @use '../icons' as *;
 
@@ -49,6 +50,7 @@ $serverTypes: (
   'arma3',
   'csgo',
   'css',
+  'discord-bot',
   'dontstarvetogether',
   'eco',
   'factorio',
@@ -58,6 +60,7 @@ $serverTypes: (
   'minecraft-java',
   'rust',
   'satisfactory',
+  'script',
   'squad',
   'starbound',
   'terraria',

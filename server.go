@@ -1,3 +1,5 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
+
 package pufferpanel
 
 import (
@@ -76,6 +78,7 @@ func (s *Server) CopyFrom(replacement *Server) {
 	s.SupportedEnvironments = replacement.SupportedEnvironments
 	s.Groups = replacement.Groups
 	s.Stats = replacement.Stats
+	s.Query = replacement.Query
 }
 
 func (s *Server) DataToMap() map[string]interface{} {
