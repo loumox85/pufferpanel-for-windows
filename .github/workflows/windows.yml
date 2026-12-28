@@ -6,26 +6,75 @@ on:
   pull_request:
     branches: [windows]
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        type: string
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
 
+concurrency:
+  group: windows-${{ github.ref }}
+
 jobs:
+  # Looks for a new official release and applies it on top of the Windows port
+  update:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      ref: ${{ steps.apply.outputs.ref }}
+      version: ${{ steps.apply.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/pufferpanel/pufferpanel
+          current=$(cat windows/upstream-version)
+          latest=$(git ls-remote --tags --refs upstream 'v3.*' | sed -nE 's|.*refs/tags/v(3\.[0-9]+\.[0-9]+)$|\1|p' | sort -V | tail -1)
+          echo "current: $current, official: $latest"
+          if [ -z "$latest" ] || [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -1)" = "$current" ]; then
+            exit 0
+          fi
+
+          git fetch -q upstream "refs/tags/v$current:refs/tags/v$current" "refs/tags/v$latest:refs/tags/v$latest"
+          # their workflows are left out: they are not used here, and this job may not push workflows
+          git diff --binary "v$current" "v$latest" -- . ':!.github/workflows' > "$RUNNER_TEMP/update.patch"
+          if ! git apply --3way --index "$RUNNER_TEMP/update.patch"; then
+            title="PufferPanel $latest needs a manual update"
+            if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+              gh issue create --title "$title" --body "These files changed on both sides: $(git diff --name-only --diff-filter=U | sed 's/.*/`&`/' | paste -sd ' ')"
+            fi
+            exit 1
+          fi
+          echo "$latest" > windows/upstream-version
+          git add windows/upstream-version
+          git commit -qm "Update to PufferPanel $latest"
+          git push -f origin "HEAD:refs/heads/update-$latest"
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: update
+    # the daily check has nothing to build when there is no new release
+    if: ${{ !cancelled() && needs.update.result != 'failure' && (github.event_name != 'schedule' || needs.update.outputs.ref != '') }}
     runs-on: windows-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
-          fetch-depth: 0
+          ref: ${{ needs.update.outputs.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,11 +97,15 @@ jobs:
           rm -f web/swagger/swagger.json web/swagger/swagger.yaml client/frontend/dist/*.map
 
       - name: Build
+        id: build
         run: |
-          version=$(git describe --tags --abbrev=0 --match 'v3.*')
+          version="$(cat windows/upstream-version)-win.${{ github.run_number }}"
           pkg=github.com/pufferpanel/pufferpanel/v3
-          go build -trimpath -ldflags "-X $pkg.Version=${version#v} -X $pkg.Hash=$(git rev-parse HEAD)" -o out/pufferpanel.exe ./cmd
+          go build -trimpath -ldflags "-X $pkg.Version=$version -X $pkg.Hash=$(git rev-parse HEAD)" -o out/pufferpanel.exe ./cmd
           ./out/pufferpanel.exe version
+          (cd out && sha256sum pufferpanel.exe > pufferpanel.exe.sha256)
+          cp windows/*.ps1 out/ 2>/dev/null || true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -64,5 +117,34 @@ jobs:
         run: go test -v ./servers/tty ./files ./utils
 
       - name: Test everything
-        if: always()
+        if: ${{ !cancelled() }}
         run: go test ./...
+
+  release:
+    needs: [update, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/windows' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REF: ${{ needs.update.outputs.ref || github.sha }}
+      VERSION: ${{ needs.build.outputs.version }}
+      UPDATED: ${{ needs.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: pufferpanel-windows
+          path: out
+      - name: Publish
+        run: |
+          if [ -n "$UPDATED" ]; then
+            git push origin "$REF:refs/heads/windows"
+            git push origin --delete "update-$UPDATED"
+          fi
+          gh release create "win-$VERSION" out/* --target "$REF" --title "PufferPanel $VERSION" \
+            --notes "Official changes: https://github.com/pufferpanel/pufferpanel/releases/tag/v$(cat windows/upstream-version)"
