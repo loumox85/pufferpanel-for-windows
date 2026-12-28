@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gofrs/uuid/v5"
@@ -43,6 +44,7 @@ type Server struct {
 	keepAliveChan      chan bool
 	isUnsafeRunning    *sync.Mutex
 	skipAutoRestart    bool
+	stopRequested      atomic.Bool
 }
 
 var queue *list.List
@@ -201,6 +203,7 @@ func (p *Server) Start() (err error) {
 		}
 	}()
 
+	p.stopRequested.Store(false)
 	p.Log(logging.Info, "Starting server %s", p.Id())
 	p.RunningEnvironment.DisplayToConsole(true, "Starting server\n")
 
@@ -326,12 +329,14 @@ func (p *Server) Stop() error {
 	}
 
 	p.Log(logging.Info, "Stopping server %s", p.Id())
+	p.stopRequested.Store(true)
 	if p.Execution.StopCode != 0 {
 		err = p.RunningEnvironment.SendCode(p.Execution.StopCode)
 	} else {
 		err = p.RunningEnvironment.ExecuteInMainProcess(p.Execution.StopCommand)
 	}
 	if err != nil {
+		p.stopRequested.Store(false)
 		p.Log(logging.Error, "Error stopping server: %s", err)
 		p.RunningEnvironment.DisplayToConsole(true, "Failed to stop server\n")
 	} else {
@@ -567,7 +572,8 @@ func (p *Server) afterExit(exitCode int) {
 		p.keepAliveChan <- true
 	}
 
-	graceful := exitCode == p.Execution.ExpectedExitCode
+	//a program which is stopped by a signal, or by Ctrl+C on Windows, rarely exits with the expected code
+	graceful := p.stopRequested.Swap(false) || exitCode == p.Execution.ExpectedExitCode
 	if graceful {
 		p.CrashCounter = 0
 	}
