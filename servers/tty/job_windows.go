@@ -50,8 +50,15 @@ type jobProcessIds struct {
 	Ids      [jobMaxProcesses]uintptr
 }
 
+// allowInterrupt makes sure that the servers do not inherit an order to ignore Ctrl+C from whatever started the panel
+var allowInterrupt = sync.OnceFunc(func() {
+	_, _, _ = procSetConsoleCtrlHandler.Call(0, 0)
+})
+
 // startInJob starts the command suspended, so it cannot start anything before it is in the job
 func startInJob(pr *exec.Cmd) (*job, error) {
+	allowInterrupt()
+
 	handle, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("could not create job: %w", err)

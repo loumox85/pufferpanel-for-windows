@@ -32,7 +32,8 @@ func ReplaceTokensInMap(msg map[string]string, mapping map[string]interface{}) m
 }
 
 func SplitArguments(source string) (cmd string, arguments []string) {
-	parts, _ := shellwords.Split(source)
+	//only used for containers, which read it the same way whatever the panel runs on
+	parts, _ := shellwords.SplitPosix(source)
 
 	if len(parts) == 0 {
 		return "", []string{}

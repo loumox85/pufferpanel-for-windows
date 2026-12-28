@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [windows]
   workflow_dispatch:
+  # every night, before the panels look for an update
   schedule:
     - cron: '17 3 * * *'
 
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: write
       issues: write
     outputs:
@@ -29,6 +31,10 @@ jobs:
       version: ${{ steps.apply.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      # GitHub turns off the schedule of a repository which had no commit for 60 days
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/windows.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: apply
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,6 +98,7 @@ jobs:
 
       - name: API docs
         run: |
+          go mod download
           go install github.com/swaggo/swag/cmd/swag@v1.16.4
           swag init --pd --md . -o web/swagger -g web/loader.go
           rm -f web/swagger/swagger.json web/swagger/swagger.yaml client/frontend/dist/*.map
@@ -104,7 +111,8 @@ jobs:
           go build -trimpath -ldflags "-X $pkg.Version=$version -X $pkg.Hash=$(git rev-parse HEAD)" -o out/pufferpanel.exe ./cmd
           ./out/pufferpanel.exe version
           (cd out && sha256sum pufferpanel.exe > pufferpanel.exe.sha256)
-          cp windows/*.ps1 out/ 2>/dev/null || true
+          cp windows/update.ps1 out/
+          echo "$version" > out/version.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
