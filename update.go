@@ -20,6 +20,9 @@ const updateTask = "PufferPanel update"
 // updateCheckInterval keeps us far away from the rate limit of GitHub
 const updateCheckInterval = time.Hour
 
+// updateRefreshInterval does the same when somebody keeps asking for a new check
+const updateRefreshInterval = 30 * time.Second
+
 // UpdateChecker remembers the latest release for a while
 type UpdateChecker struct {
 	Url string
@@ -41,12 +44,16 @@ func CanUpdate() bool {
 	return runtime.GOOS == "windows" && strings.Contains(Version, "-win.")
 }
 
-// Latest gives the version of the latest release of this repository
-func (u *UpdateChecker) Latest() (Release, error) {
+// Latest gives the version of the latest release of this repository. With refresh, it does not rely on an earlier answer.
+func (u *UpdateChecker) Latest(refresh bool) (Release, error) {
 	u.locker.Lock()
 	defer u.locker.Unlock()
 
-	if u.latest.Version != "" && time.Since(u.checked) < updateCheckInterval {
+	keep := updateCheckInterval
+	if refresh {
+		keep = updateRefreshInterval
+	}
+	if u.latest.Version != "" && time.Since(u.checked) < keep {
 		return u.latest, nil
 	}
 

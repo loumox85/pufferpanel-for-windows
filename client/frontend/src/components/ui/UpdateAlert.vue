@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import Btn from '@/components/ui/Btn.vue'
 import Icon from '@/components/ui/Icon.vue'
 
-const checkEvery = 1000 * 60 * 60 * 3
+const checkEvery = 1000 * 60 * 60
 const pollEvery = 1000 * 5
 const giveUpAfter = 1000 * 60 * 20
 
@@ -17,11 +17,20 @@ const update = ref(null)
 const updating = ref(false)
 let checkTimer = null
 let pollTimer = null
+let stopListening = null
 
 async function check() {
   if (updating.value || !api.auth.hasScope('settings.edit')) return
   const res = await api.settings.getUpdate(true)
   update.value = res && res.available && sessionStorage.getItem('updateLater') !== res.latest ? res : null
+}
+
+// the settings page found this update because somebody asked for it, so the question can come right away
+function found(res) {
+  if (updating.value) return
+  sessionStorage.removeItem('updateLater')
+  update.value = res
+  ask()
 }
 
 function later() {
@@ -67,9 +76,11 @@ async function start(oldVersion) {
 onMounted(() => {
   check()
   checkTimer = setInterval(check, checkEvery)
+  stopListening = events.on('update-found', found)
 })
 
 onUnmounted(() => {
+  stopListening()
   clearInterval(checkTimer)
   clearInterval(pollTimer)
 })

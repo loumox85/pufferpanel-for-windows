@@ -10,5 +10,9 @@
   "NotRestarted": "These servers will stop, and you will have to start them again: {servers}.",
   "Started": "The update is on its way, the page will reload once it is done.",
   "InProgress": "PufferPanel {version} is being installed...",
-  "Failed": "The new version was not installed. The reason is in C:\\Program Files\\PufferPanelUpdater\\update.log."
+  "Failed": "The new version was not installed. The reason is in C:\\Program Files\\PufferPanelUpdater\\update.log.",
+  "Title": "Updates",
+  "Current": "Installed version: {version}",
+  "Search": "Check for updates now",
+  "UpToDate": "PufferPanel is up to date"
 }

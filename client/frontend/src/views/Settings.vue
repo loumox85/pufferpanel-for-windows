@@ -1,3 +1,4 @@
+<!-- Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows -->
 <script setup>
 import { ref, inject, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -32,12 +33,15 @@ const { t } = useI18n()
 const api = inject('api')
 const toast = inject('toast')
 const themeApi = inject('theme')
+const events = inject('events')
 
 const masterUrl = ref('')
 const panelTitle = ref('')
 const registrationEnabled = ref(true)
 const theme = ref('PufferPanel')
 const themeSettings = ref([])
+const version = ref('')
+const searchingUpdate = ref(false)
 
 const emailProviders = []
 Object.keys(emailProviderConfigs).map(provider => {
@@ -98,7 +102,25 @@ async function testEmailSettings() {
   toast.success(t('settings.TestEmailSent'))
 }
 
+async function searchUpdate() {
+  searchingUpdate.value = true
+  try {
+    const update = await api.settings.getUpdate(false, true)
+    version.value = update.current
+    if (update.available) {
+      events.emit('update-found', update)
+    } else {
+      toast.success(t('update.UpToDate'))
+    }
+  } finally {
+    searchingUpdate.value = false
+  }
+}
+
 onMounted(async () => {
+  api.settings.getUpdate(true).then(update => {
+    if (update) version.value = update.current
+  })
   masterUrl.value = await api.settings.get('panel.settings.masterUrl')
   panelTitle.value = await api.settings.get('panel.settings.companyName')
   const regEnabled = await api.settings.get('panel.registrationEnabled')
@@ -123,6 +145,11 @@ function updateThemeSetting(name, newSetting) {
 
 <template>
   <div class="settings">
+    <div class="update">
+      <h1 v-text="t('update.Title')" />
+      <p v-if="version" v-text="t('update.Current', { version })" />
+      <btn color="primary" :disabled="searchingUpdate" @click="searchUpdate()"><icon name="reload" />{{ t('update.Search') }}</btn>
+    </div>
     <div class="panel">
       <h1 v-text="t('settings.PanelSettings')" />
       <div class="master-url">

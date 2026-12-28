@@ -9,6 +9,7 @@ import (
 	"github.com/pufferpanel/pufferpanel/v3/response"
 	"github.com/pufferpanel/pufferpanel/v3/scopes"
 	"github.com/pufferpanel/pufferpanel/v3/servers"
+	"github.com/pufferpanel/pufferpanel/v3/utils"
 )
 
 func registerUpdate(g *gin.RouterGroup) {
@@ -33,6 +34,7 @@ type RunningServer struct {
 // @Summary Get update
 // @Description Tells if a newer version of the panel exists, and which servers an update would stop
 // @Success 200 {object} UpdateStatus
+// @Param refresh query bool false "Check again now"
 // @Router /api/update [get]
 // @Security OAuth2Application[settings.edit]
 func getUpdate(c *gin.Context) {
@@ -45,7 +47,7 @@ func getUpdate(c *gin.Context) {
 	}
 
 	if pufferpanel.CanUpdate() {
-		latest, err := pufferpanel.Updates.Latest()
+		latest, err := pufferpanel.Updates.Latest(utils.GetQueryBool(c, "refresh"))
 		if response.HandleError(c, err, http.StatusBadGateway) {
 			return
 		}

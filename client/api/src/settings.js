@@ -35,9 +35,10 @@ export class SettingsApi {
     return true
   }
   // quiet gives null instead of showing an error, which is useful while the panel restarts
-  async getUpdate(quiet = false) {
+  // refresh looks for a new version now, instead of using an answer from the last hour
+  async getUpdate(quiet = false, refresh = false) {
     const options = quiet ? { onError: () => ({ data: null }) } : {}
-    const res = await this._api.get('/api/update', {}, {}, options)
+    const res = await this._api.get('/api/update', refresh ? { refresh } : {}, {}, options)
     return res.data
   }
 

@@ -1,3 +1,4 @@
+// Modified from PufferPanel to support Windows, see github.com/loumox85/pufferpanel-for-windows
 @use "sass:list";
 @use "@csstools/normalize.css";
 @use "./fonts";
@@ -1107,6 +1108,10 @@ html[dir="rtl"] {
   @include row;
   & {
     margin: unset;
+  }
+  .update {
+    @include card;
+    @include cols(12);
   }
   .panel, .email {
     @include card;

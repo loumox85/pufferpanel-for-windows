@@ -10,5 +10,9 @@
   "NotRestarted": "Ces serveurs vont s'arrêter, et il faudra les relancer à la main : {servers}.",
   "Started": "La mise à jour est lancée, la page se rechargera à la fin.",
   "InProgress": "Installation de PufferPanel {version} en cours...",
-  "Failed": "La nouvelle version ne s'est pas installée. La raison est dans C:\\Program Files\\PufferPanelUpdater\\update.log."
+  "Failed": "La nouvelle version ne s'est pas installée. La raison est dans C:\\Program Files\\PufferPanelUpdater\\update.log.",
+  "Title": "Mises à jour",
+  "Current": "Version installée : {version}",
+  "Search": "Rechercher une mise à jour",
+  "UpToDate": "PufferPanel est à jour"
 }
